@@ -1,0 +1,4 @@
+# Core sidecar. Transcription uses faster-whisper when installed.
+faster-whisper>=1.0.3
+scenedetect>=0.6.4
+numpy>=1.26
