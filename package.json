@@ -1,0 +1,77 @@
+{
+  "name": "eeds-editor",
+  "version": "1.0.0",
+  "description": "Free desktop video editor for Eglise Evangelique Des Sanctifies Sunday service recordings",
+  "author": "Eglise Evangelique Des Sanctifies",
+  "license": "MIT",
+  "private": false,
+  "main": "dist-electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/build-electron.mjs && vite build",
+    "test": "vitest run",
+    "test:py": "python3 -m pytest sidecar/tests -q",
+    "dist:win": "npm run build && electron-builder --win --x64 --publish never",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.3.1",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6",
+    "vitest": "^2.1.8"
+  },
+  "build": {
+    "appId": "org.eeds.editor",
+    "productName": "EEDS Editor",
+    "copyright": "Copyright © 2026 Eglise Evangelique Des Sanctifies",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/ffmpeg",
+        "to": "ffmpeg",
+        "filter": ["**/*"]
+      },
+      {
+        "from": "sidecar",
+        "to": "sidecar",
+        "filter": ["**/*", "!tests/**", "!**/__pycache__/**"]
+      },
+      {
+        "from": "scripts/setup-windows.ps1",
+        "to": "setup-windows.ps1"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "eeds-editor-windows-x64.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "EEDS Editor"
+    }
+  }
+}

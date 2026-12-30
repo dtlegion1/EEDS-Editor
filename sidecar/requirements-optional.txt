@@ -1,0 +1,8 @@
+# Optional engines. The editor falls back when these are missing.
+# auto-editor: silence / dead-air analysis (Unlicense)
+auto-editor>=24.0.0
+# WhisperX: wav2vec2 word alignment (BSD-2-Clause). Heavier; needs a matching torch build.
+# whisperx
+# MediaPipe: face-centered vertical reframing (Apache-2.0)
+mediapipe>=0.10.14
+opencv-python-headless>=4.8
