@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from eeds_sidecar.highlights import find_highlights, score_window
+from eeds_sidecar.highlights import find_highlights, find_highlights_with_clipsai, score_window
 from eeds_sidecar.obs_recordings import current_profile_from_global_ini, recording_folder_from_ini
 from eeds_sidecar.silence import parse_silencedetect, ranges_from_auto_editor_v1
 
@@ -50,6 +50,10 @@ def test_highlight_prefers_sermon_language():
     found = find_highlights(transcript, count=2, seconds=20)
     assert len(found) == 2
     assert found[0]["end"] > found[0]["start"]
+
+
+def test_clipsai_falls_back_when_missing():
+    assert find_highlights_with_clipsai("missing.mp4", 3, 60) is None
 
 
 def test_v1_json_roundtrip_shape():

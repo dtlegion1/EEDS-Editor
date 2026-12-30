@@ -7,6 +7,7 @@ back to ffmpeg silencedetect so a PC without auto-editor can still cut dead air.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -47,8 +48,15 @@ def ranges_from_auto_editor_v1(payload: dict) -> list[dict]:
     return ranges
 
 
+def _auto_editor() -> str | None:
+    configured = os.environ.get("EEDS_AUTO_EDITOR")
+    if configured and Path(configured).exists():
+        return configured
+    return shutil.which("auto-editor")
+
+
 def detect_silence(media_path: str, min_duration: float = 2.0) -> dict:
-    auto_editor = shutil.which("auto-editor")
+    auto_editor = _auto_editor()
     if auto_editor:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "timeline.v1"

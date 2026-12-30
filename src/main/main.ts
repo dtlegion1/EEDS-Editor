@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { buildAss, buildSrt } from "../shared/captions";
+import { buildAss, buildSrt, sourceToTimeline } from "../shared/captions";
 import { chooseEncoder, buildExportArgs, buildProbeArgs, buildProxyArgs, buildSilenceDetectArgs, parseSilenceLog } from "../shared/ffmpeg";
 import { currentProfileFromGlobalIni, isRecordingFile, recordingFolderFromIni } from "../shared/obsPaths";
 import type { Project } from "../shared/types";
@@ -73,20 +73,33 @@ async function detectEncoder() {
   return chooseEncoder(result.stdout + result.stderr);
 }
 
+function venvBin(name: string): string | null {
+  const root = path.join(sidecarDir(), ".venv");
+  const candidate = process.platform === "win32"
+    ? path.join(root, "Scripts", name.endsWith(".exe") ? name : `${name}.exe`)
+    : path.join(root, "bin", name);
+  return fs.existsSync(candidate) ? candidate : null;
+}
+
 function pythonCommand(): string {
-  return process.platform === "win32" ? "python" : "python3";
+  return venvBin("python") || (process.platform === "win32" ? "python" : "python3");
 }
 
 function startSidecar(): void {
   const script = path.join(sidecarDir(), "eeds_sidecar", "server.py");
   if (!fs.existsSync(script)) return;
+  const venvScripts = process.platform === "win32"
+    ? path.join(sidecarDir(), ".venv", "Scripts")
+    : path.join(sidecarDir(), ".venv", "bin");
   sidecar = spawn(pythonCommand(), [script, "--port", String(SIDECAR_PORT)], {
     cwd: sidecarDir(),
     windowsHide: true,
     env: {
       ...process.env,
+      PATH: `${venvScripts}${path.delimiter}${process.env.PATH || ""}`,
       EEDS_FFMPEG: ffmpegBinary("ffmpeg"),
       EEDS_FFPROBE: ffmpegBinary("ffprobe"),
+      EEDS_AUTO_EDITOR: venvBin("auto-editor") || "",
     },
   });
   sidecar.stderr?.on("data", (data) => {
@@ -271,6 +284,10 @@ ipcMain.handle("media:highlights", async (_event, payload: unknown) => {
   return sidecarFetch("/highlights", payload);
 });
 
+ipcMain.handle("media:scenes", async (_event, payload: { path: string }) => {
+  return sidecarFetch("/scenes", payload);
+});
+
 ipcMain.handle("media:reframe", async (_event, payload: unknown) => {
   try {
     return await sidecarFetch("/reframe", payload);
@@ -279,7 +296,7 @@ ipcMain.handle("media:reframe", async (_event, payload: unknown) => {
   }
 });
 
-ipcMain.handle("media:export", async (_event, payload: { project: Project; output: string; burnCaptions: boolean; cropX?: number | null }) => {
+ipcMain.handle("media:export", async (_event, payload: { project: Project; output: string; burnCaptions: boolean; cropX?: number | null; usePycaps?: boolean }) => {
   const encoder = await detectEncoder();
   let assPath: string | null = null;
   if (payload.burnCaptions && payload.project.transcript) {
@@ -319,7 +336,31 @@ ipcMain.handle("media:export", async (_event, payload: { project: Project; outpu
     }
     throw new Error(result.stderr.slice(-500));
   }
-  return { output: payload.output, encoder: encoder.video, fallback: false };
+  if (payload.usePycaps && payload.project.transcript && payload.project.exportPreset !== "sermon-mp3") {
+    try {
+      const remapped = {
+        segments: payload.project.transcript.segments.map((segment) => ({
+          ...segment,
+          words: segment.words.flatMap((word) => {
+            if (word.deleted) return [];
+            const start = sourceToTimeline(payload.project, word.start);
+            const end = sourceToTimeline(payload.project, word.end);
+            if (start == null || end == null) return [];
+            return [{ ...word, start, end }];
+          }),
+        })),
+      };
+      const animated = await sidecarFetch("/captions/pycaps", {
+        path: payload.output,
+        transcript: remapped,
+        output: payload.output.replace(/(\.\w+)$/, "-pycaps$1"),
+      });
+      if (animated?.ok) return { output: animated.output, encoder: encoder.video, fallback: false, captions: "pycaps" };
+    } catch {
+      // Keep the ASS burn-in export when pycaps is unavailable.
+    }
+  }
+  return { output: payload.output, encoder: encoder.video, fallback: false, captions: assPath ? "ass" : "none" };
 });
 
 ipcMain.handle("media:srt", async (_event, payload: { project: Project; output: string }) => {
@@ -355,7 +396,9 @@ ipcMain.handle("integrations:status", async () => {
   const controllerUrl = settings.controllerUrl || "http://127.0.0.1:8090";
   const status = { operator: "not-configured", controller: "unreachable", controllerUrl, operatorUrl };
   try {
-    const response = await fetch(`${controllerUrl.replace(/\/$/, "")}/api/status`);
+    const base = controllerUrl.replace(/\/$/, "");
+    let response = await fetch(`${base}/api/status`);
+    if (!response.ok) response = await fetch(`${base}/`);
     status.controller = response.ok ? "reachable" : `http-${response.status}`;
   } catch {
     status.controller = "unreachable";
@@ -368,5 +411,12 @@ ipcMain.handle("integrations:status", async () => {
       status.operator = "unreachable";
     }
   }
-  return status;
+  let engines = {};
+  try {
+    const health = await sidecarFetch("/health");
+    engines = health.engines || {};
+  } catch {
+    engines = {};
+  }
+  return { ...status, engines };
 });

@@ -80,8 +80,53 @@ def transcribe(media_path: str, model_name: str = "small") -> dict[str, Any]:
             }
         )
     transcript = {"language": _lang(info.language), "segments": segments, "engine": "faster-whisper"}
+    transcript = maybe_refine_stable_ts(media_path, transcript, model_name)
     aligned = maybe_align_whisperx(media_path, transcript)
     return aligned
+
+
+def maybe_refine_stable_ts(media_path: str, transcript: dict, model_name: str) -> dict:
+    """Optional stable-ts pass. Upstream is archived, so this runs only if installed."""
+    try:
+        import stable_whisper
+    except Exception:
+        transcript["stabilizer"] = "none"
+        return transcript
+    try:
+        model = stable_whisper.load_faster_whisper(model_name)
+        result = model.transcribe(media_path, word_timestamps=True)
+        refined = []
+        for segment in result.segments:
+            words = []
+            for word in segment.words or []:
+                words.append(
+                    {
+                        "id": f"w_{uuid.uuid4().hex[:10]}",
+                        "text": (word.word or "").strip(),
+                        "start": float(word.start),
+                        "end": float(word.end),
+                        "language": transcript.get("language") or "und",
+                    }
+                )
+            refined.append(
+                {
+                    "id": f"seg_{uuid.uuid4().hex[:10]}",
+                    "start": float(segment.start),
+                    "end": float(segment.end),
+                    "text": (segment.text or "").strip(),
+                    "language": transcript.get("language") or "und",
+                    "words": words,
+                }
+            )
+        if refined:
+            transcript["segments"] = refined
+            transcript["engine"] = "faster-whisper+stable-ts"
+            transcript["stabilizer"] = "stable-ts"
+        return transcript
+    except Exception as exc:
+        transcript["stabilizer"] = "none"
+        transcript["stabilizerError"] = str(exc)[:200]
+        return transcript
 
 
 def maybe_align_whisperx(media_path: str, transcript: dict) -> dict:

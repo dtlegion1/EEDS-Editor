@@ -1,8 +1,14 @@
 # Optional engines. The editor falls back when these are missing.
 # auto-editor: silence / dead-air analysis (Unlicense)
 auto-editor>=24.0.0
+# stable-ts: optional timestamp refinement (MIT). Upstream repo is archived.
+stable-ts>=2.17.0
 # WhisperX: wav2vec2 word alignment (BSD-2-Clause). Heavier; needs a matching torch build.
-# whisperx
+# pip install whisperx
+# ClipsAI: optional topic-based highlight finder (MIT). Also pulls WhisperX.
+# pip install clipsai
+# pycaps: optional CSS animated captions (MIT). Not on PyPI; install from GitHub.
+# pip install git+https://github.com/francozanardi/pycaps.git
 # MediaPipe: face-centered vertical reframing (Apache-2.0)
 mediapipe>=0.10.14
 opencv-python-headless>=4.8

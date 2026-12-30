@@ -120,3 +120,37 @@ def clipsai_available() -> bool:
         return True
     except Exception:
         return False
+
+
+def find_highlights_with_clipsai(media_path: str, count: int, seconds: float) -> list[dict] | None:
+    """Use ClipsAI ClipFinder when the package and its WhisperX stack import.
+
+    Returns None when ClipsAI is not installed or cannot run, so the caller
+    can use the built-in transcript scorer.
+    """
+    try:
+        from clipsai import ClipFinder, Transcriber
+    except Exception:
+        return None
+    try:
+        transcription = Transcriber().transcribe(audio_file_path=media_path)
+        found = ClipFinder().find_clips(transcription=transcription)
+    except Exception:
+        return None
+    highlights = []
+    for index, clip in enumerate(found[:count]):
+        start = float(clip.start_time)
+        end = float(clip.end_time)
+        if end - start > seconds * 1.5:
+            end = start + seconds
+        highlights.append(
+            {
+                "title": f"Highlight {index + 1}",
+                "start": round(start, 2),
+                "end": round(end, 2),
+                "score": 1.0,
+                "reason": "ClipsAI topic segment",
+                "aspect": "9:16",
+            }
+        )
+    return highlights or None

@@ -23,8 +23,8 @@ Built on FFmpeg, with a React timeline and a local Python helper.
 2. The installer includes FFmpeg. Windows SmartScreen may warn because the build is unsigned.
 3. Install [Python 3.12](https://www.python.org/downloads/windows/) and enable **Add python.exe to PATH**.
 4. From the install folder, run `resources\setup-windows.ps1` (or the copy placed by the installer). That creates a virtual environment and installs faster-whisper and PySceneDetect.
-5. Optional silence helper: `pip install auto-editor` inside that environment, and make sure `auto-editor` is on PATH.
-6. Optional face crop: install `sidecar\requirements-optional.txt`.
+5. The setup script also installs auto-editor for silence cuts. If it is missing, the editor falls back to FFmpeg silence detection.
+6. Optional face crop, stable-ts, MediaPipe, WhisperX, ClipsAI, and pycaps: install `sidecar\requirements-optional.txt` and the extra commands listed in that file.
 7. Optional assistant model:
    - Install [Ollama](https://ollama.com/download).
    - `ollama pull llama3.2:3b`
@@ -54,10 +54,11 @@ Electron main  →  bundled ffmpeg / ffprobe
 React UI       →  edit-command API, undo history, style profile
        ↓
 Python sidecar on 127.0.0.1:8765
-       → faster-whisper, optional WhisperX alignment
+       → faster-whisper, optional stable-ts, optional WhisperX alignment
        → auto-editor or ffmpeg silencedetect
-       → PySceneDetect, optional MediaPipe crop
-       → highlight scoring from transcript + no extra model required
+       → PySceneDetect scene splits, optional MediaPipe crop
+       → ClipsAI highlights when installed, otherwise transcript + energy scoring
+       → ASS karaoke captions, optional pycaps animated render
 Ollama on 127.0.0.1:11434 when installed
 ```
 

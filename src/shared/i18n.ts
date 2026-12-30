@@ -56,6 +56,9 @@ const en = {
   deleteSelected: "Cut selected words",
   play: "Play",
   pause: "Pause",
+  detectScenes: "Split at scene changes",
+  checkIntegrations: "Check integrations",
+  animatedCaptions: "Animated captions with pycaps when installed",
 };
 
 const fr: typeof en = {
@@ -114,6 +117,9 @@ const fr: typeof en = {
   deleteSelected: "Couper les mots sélectionnés",
   play: "Lecture",
   pause: "Pause",
+  detectScenes: "Couper aux changements de plan",
+  checkIntegrations: "Vérifier les intégrations",
+  animatedCaptions: "Sous-titres animés avec pycaps s'il est installé",
 };
 
 const ht: typeof en = {
@@ -172,6 +178,9 @@ const ht: typeof en = {
   deleteSelected: "Koupe mo ou chwazi yo",
   play: "Jwe",
   pause: "Kanpe",
+  detectScenes: "Koupe kote plan yo chanje",
+  checkIntegrations: "Tcheke entegrasyon yo",
+  animatedCaptions: "Soutit anime ak pycaps si li enstale",
 };
 
 const tables: Record<UiLanguage, typeof en> = { en, fr, ht };

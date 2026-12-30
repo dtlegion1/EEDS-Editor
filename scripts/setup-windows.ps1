@@ -25,7 +25,9 @@ if (-not (Test-Path $venv)) {
 $pip = Join-Path $venv "Scripts\pip.exe"
 & $pip install --upgrade pip
 & $pip install -r (Join-Path $Sidecar "requirements.txt")
-Write-Host "Core helper packages installed (faster-whisper, PySceneDetect)."
-Write-Host "Optional: & $pip install -r $(Join-Path $Sidecar 'requirements-optional.txt')"
+& $pip install "auto-editor>=24.0.0"
+Write-Host "Core helper packages installed (faster-whisper, PySceneDetect, auto-editor)."
+Write-Host "Optional face tracking, stable-ts, and MediaPipe: & $pip install -r $(Join-Path $Sidecar 'requirements-optional.txt')"
+Write-Host "Optional WhisperX, ClipsAI, and pycaps are listed in requirements-optional.txt."
 Write-Host "Optional local LLM: install Ollama from https://ollama.com and run: ollama pull llama3.2:3b"
 Write-Host "The first transcription downloads the Whisper model. After that, transcription works offline."

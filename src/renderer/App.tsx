@@ -55,6 +55,8 @@ export function App() {
   const [chat, setChat] = useState<Array<{ role: "user" | "assistant"; text: string }>>([]);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<AssistantPlan | null>(null);
+  const [integrationStatus, setIntegrationStatus] = useState<string>("");
+  const [usePycaps, setUsePycaps] = useState(false);
   const [, setRevision] = useState(0);
   const bump = () => setRevision((value) => value + 1);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -124,11 +126,13 @@ export function App() {
     }
     if (plan.needsMediaJob === "highlights") {
       const result = await window.eeds.invoke("media:highlights", {
+        path: project.sourcePath,
         transcript: project.transcript,
         count: plan.jobArgs?.count || 3,
         seconds: plan.jobArgs?.seconds || 60,
         aspect: plan.jobArgs?.aspect || "9:16",
       });
+      setStatus(`Highlights via ${result.engine || "transcript"}`);
       commands = [...commands, ...highlightsToCommands(result.highlights || [])];
     }
     setPending({ ...plan, commands });
@@ -263,6 +267,7 @@ export function App() {
             output,
             burnCaptions: Boolean(project.transcript) && project.exportPreset !== "sermon-mp3",
             cropX,
+            usePycaps,
           });
           const nextStyle = recordStyleEvent(style, {
             at: new Date().toISOString(),
@@ -329,6 +334,18 @@ export function App() {
                   if (!project || !selectedClip) return;
                   apply({ type: "split", clipId: selectedClip, atSourceTime: playhead });
                 }}>{t(lang, "split")}</button>
+                <button disabled={!project} onClick={async () => {
+                  if (!project || !history) return;
+                  const result = await window.eeds.invoke("media:scenes", { path: project.sourcePath });
+                  const cuts = (result.scenes || []).map((scene: { start: number }) => scene.start).filter((time: number) => time > 0.2);
+                  for (const time of cuts) {
+                    const clip = history.present.clips.find((item) => time > item.sourceIn + 0.05 && time < item.sourceOut - 0.05);
+                    if (!clip) continue;
+                    try { history.apply({ type: "split", clipId: clip.id, atSourceTime: time }); } catch { /* skip edge cuts */ }
+                  }
+                  bump();
+                  setStatus(`Scene splits via ${result.engine || "none"}: ${cuts.length}`);
+                }}>{t(lang, "detectScenes")}</button>
                 <button disabled={!project || !selectedClip} onClick={() => selectedClip && apply({ type: "deleteClip", clipId: selectedClip })}>{t(lang, "deleteClip")}</button>
                 <button disabled={!project || !selectedClip} onClick={() => {
                   if (!project || !selectedClip) return;
@@ -452,7 +469,17 @@ export function App() {
             <label className="row">EEDS OBS controller URL
               <input style={{ minWidth: 320 }} value={settings.controllerUrl} onChange={(event) => setSettings({ ...settings, controllerUrl: event.target.value })} />
             </label>
+            <label className="row">
+              <input type="checkbox" checked={usePycaps} onChange={(event) => setUsePycaps(event.target.checked)} />
+              {t(lang, "animatedCaptions")}
+            </label>
             <button className="primary" onClick={() => window.eeds.invoke("store:set", { name: "settings.json", value: settings })}>{t(lang, "save")}</button>
+            <button onClick={async () => {
+              await window.eeds.invoke("store:set", { name: "settings.json", value: settings });
+              const result = await window.eeds.invoke("integrations:status");
+              setIntegrationStatus(JSON.stringify(result, null, 2));
+            }}>{t(lang, "checkIntegrations")}</button>
+            {integrationStatus && <pre>{integrationStatus}</pre>}
           </div>
         </div>
       )}

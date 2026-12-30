@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from eeds_sidecar.highlights import find_highlights  # noqa: E402
+from eeds_sidecar.captions_anim import pycaps_available, render_with_pycaps  # noqa: E402
+from eeds_sidecar.highlights import find_highlights, find_highlights_with_clipsai  # noqa: E402
 from eeds_sidecar.obs_recordings import detect_recording_folder, latest_recording  # noqa: E402
 from eeds_sidecar.reframe import estimate_crop_x  # noqa: E402
 from eeds_sidecar.scenes import detect_scenes  # noqa: E402
@@ -55,6 +56,8 @@ class Handler(BaseHTTPRequestHandler):
                         "auto_editor": _which("auto-editor"),
                         "mediapipe": _can_import("mediapipe"),
                         "clipsai": _can_import("clipsai"),
+                        "stable_ts": _can_import("stable_whisper"),
+                        "pycaps": pycaps_available(),
                     },
                 },
             )
@@ -75,15 +78,23 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self.path == "/highlights":
                 transcript = body.get("transcript") or {"segments": []}
-                highlights = find_highlights(
-                    transcript,
-                    count=int(body.get("count") or 3),
-                    seconds=float(body.get("seconds") or 60),
-                )
+                count = int(body.get("count") or 3)
+                seconds = float(body.get("seconds") or 60)
                 aspect = body.get("aspect") or "9:16"
+                engine = "transcript+energy"
+                highlights = None
+                if body.get("path"):
+                    highlights = find_highlights_with_clipsai(body["path"], count, seconds)
+                    if highlights:
+                        engine = "clipsai"
+                if not highlights:
+                    highlights = find_highlights(transcript, count=count, seconds=seconds)
                 for item in highlights:
                     item["aspect"] = aspect
-                self._send(200, {"highlights": highlights, "engine": "transcript+energy"})
+                self._send(200, {"highlights": highlights, "engine": engine})
+                return
+            if self.path == "/captions/pycaps":
+                self._send(200, render_with_pycaps(body["path"], body.get("transcript") or {}, body["output"]))
                 return
             if self.path == "/reframe":
                 self._send(
